@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SplitApp - Group Details</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <button class="back-btn" onclick="navigateTo('groups.html')">
+            <i class="fas fa-arrow-left"></i>
+        </button>
+        <h1 id="groupName">Group Details</h1>
+        <button class="more-btn" onclick="showGroupOptions()">
+            <i class="fas fa-ellipsis-v"></i>
+        </button>
+    </header>
+
+    <!-- Group Info -->
+    <div class="group-header">
+        <div class="group-icon-large">
+            <i class="fas fa-layer-group"></i>
+        </div>
+        <div class="group-info-details">
+            <h2 id="groupNameLarge">Group Name</h2>
+            <p id="groupDescription">Group description</p>
+            <p id="memberCount">0 members</p>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="action-buttons">
+        <button class="btn-primary" onclick="showAddExpenseModal()">
+            <i class="fas fa-plus"></i> Add Expense
+        </button>
+        <button class="btn-secondary" onclick="showBalancesModal()">
+            <i class="fas fa-balance-scale"></i> View Balances
+        </button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('expenses')">Expenses</button>
+        <button class="tab-btn" onclick="showTab('members')">Members</button>
+        <button class="tab-btn" onclick="showTab('balances')">Balances</button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Expenses Tab -->
+        <div id="expensesTab" class="tab-content active">
+            <div class="section-header">
+                <h3>Group Expenses</h3>
+                <select id="expenseFilter" onchange="filterGroupExpenses()">
+                    <option value="all">All</option>
+                    <option value="recent">Recent</option>
+                    <option value="settled">Settled</option>
+                </select>
+            </div>
+            
+            <div id="expensesList" class="expenses-list">
+                <!-- Expenses will be loaded here -->
+            </div>
+
+            <div id="expensesEmptyState" class="empty-state" style="display: none;">
+                <i class="fas fa-receipt"></i>
+                <h3>No expenses yet</h3>
+                <p>Add an expense to get started</p>
+            </div>
+        </div>
+
+        <!-- Members Tab -->
+        <div id="membersTab" class="tab-content">
+            <div class="section-header">
+                <h3>Group Members</h3>
+                <button class="add-member-btn" onclick="showAddMemberModal()">
+                    <i class="fas fa-user-plus"></i>
+                </button>
+            </div>
+            
+            <div id="membersList" class="members-list">
+                <!-- Members will be loaded here -->
+            </div>
+        </div>
+
+        <!-- Balances Tab -->
+        <div id="balancesTab" class="tab-content">
+            <div class="section-header">
+                <h3>Member Balances</h3>
+                <button class="settle-all-btn" onclick="showSettleAllModal()">
+                    Settle All
+                </button>
+            </div>
+            
+            <div id="balancesList" class="balances-list">
+                <!-- Balances will be loaded here -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Expense Modal -->
+    <div id="addExpenseModal" class="modal">
+        <div class="modal-content large">
+            <div class="modal-header">
+                <h3>Add Group Expense</h3>
+                <button class="close-btn" onclick="hideAddExpenseModal()">&times;</button>
+            </div>
+            <form id="expenseForm">
+                <div class="form-group">
+                    <label>Description</label>
+                    <input type="text" id="expenseDescription" placeholder="Enter expense description" required>
+                </div>
+                <div class="form-group">
+                    <label>Total Amount</label>
+                    <input type="number" id="expenseAmount" placeholder="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Paid by</label>
+                    <select id="paidBy" required>
+                        <option value="">Select who paid</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Split between</label>
+                    <div id="splitMembers" class="split-members">
+                        <!-- Members will be loaded here -->
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Split type</label>
+                    <select id="splitType" onchange="updateGroupSplitType()">
+                        <option value="equal">Split equally</option>
+                        <option value="custom">Custom amounts</option>
+                    </select>
+                </div>
+                <div id="customSplitSection" class="custom-split-section" style="display: none;">
+                    <!-- Custom split inputs will be added here -->
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="hideAddExpenseModal()">Cancel</button>
+                    <button type="submit" class="btn-primary">Add Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Balances Modal -->
+    <div id="balancesModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Group Balances</h3>
+                <button class="close-btn" onclick="hideBalancesModal()">&times;</button>
+            </div>
+            <div id="balancesModalContent" class="balances-modal-content">
+                <!-- Balances will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="script.js"></script>
+    <script>
+        let currentGroupId = null;
+        let currentGroup = null;
+
+        // Get group ID from URL
+        function getCurrentGroupId() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('id');
+        }
+
+        // Load group details
+        function loadGroupDetails() {
+            currentGroupId = getCurrentGroupId();
+            if (!currentGroupId) {
+                window.location.href = 'groups.html';
+                return;
+            }
+
+            const groups = getGroups();
+            currentGroup = groups.find(g => g.id === currentGroupId);
+            
+            if (!currentGroup) {
+                window.location.href = 'groups.html';
+                return;
+            }
+
+            // Update header and info
+            document.getElementById('groupName').textContent = currentGroup.name;
+            document.getElementById('groupNameLarge').textContent = currentGroup.name;
+            document.getElementById('groupDescription').textContent = currentGroup.description || 'No description';
+            document.getElementById('memberCount').textContent = `${currentGroup.members.length + 1} members`;
+
+            // Load content for all tabs
+            loadGroupExpenses();
+            loadGroupMembers();
+            loadGroupBalances();
+            loadPaidByOptions();
+            loadSplitMembersOptions();
+        }
+
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabName + 'Tab').classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function loadGroupExpenses() {
+            const expenses = getGroupExpenses(currentGroupId);
+            const expensesList = document.getElementById('expensesList');
+            const emptyState = document.getElementById('expensesEmptyState');
+
+            if (expenses.length === 0) {
+                expensesList.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            expensesList.innerHTML = expenses.map(expense => {
+                const date = new Date(expense.createdAt).toLocaleDateString();
+                const paidByName = expense.paidBy === 'user' ? 'You' : 
+                    currentGroup.members.find(m => m.id === expense.paidBy)?.name || 'Unknown';
+
+                return `
+                    <div class="expense-item ${expense.settled ? 'settled' : ''}">
+                        <div class="expense-info">
+                            <h4>${expense.description}</h4>
+                            <p class="expense-date">${date}</p>
+                            <p class="expense-breakdown">
+                                Paid by ${paidByName} • ₹${expense.amount}
+                            </p>
+                        </div>
+                        <div class="expense-amount">
+                            ₹${expense.amount}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function loadGroupMembers() {
+            const membersList = document.getElementById('membersList');
+            const allMembers = [
+                { id: 'user', name: 'You (Me)', isUser: true },
+                ...currentGroup.members
+            ];
+
+            membersList.innerHTML = allMembers.map(member => {
+                const balance = calculateMemberBalance(currentGroupId, member.id);
+                let balanceClass = 'neutral';
+                let balanceText = 'Settled';
+                
+                if (balance > 0) {
+                    balanceClass = 'owes-you';
+                    balanceText = `Gets back ₹${balance}`;
+                } else if (balance < 0) {
+                    balanceClass = 'you-owe';
+                    balanceText = `Owes ₹${Math.abs(balance)}`;
+                }
+
+                return `
+                    <div class="member-item">
+                        <div class="member-avatar">
+                            <i class="fas fa-user-circle"></i>
+                        </div>
+                        <div class="member-info">
+                            <h4>${member.name}</h4>
+                            <p class="member-balance ${balanceClass}">${balanceText}</p>
+                        </div>
+                        ${!member.isUser ? `
+                            <div class="member-actions">
+                                <button class="btn-icon" onclick="removeMemberFromGroup('${member.id}')">
+                                    <i class="fas fa-user-minus"></i>
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function loadGroupBalances() {
+            const balancesList = document.getElementById('balancesList');
+            const balances = calculateGroupMemberBalances(currentGroupId);
+            
+            balancesList.innerHTML = balances.map(balance => {
+                let statusClass = 'neutral';
+                let statusText = 'Settled up';
+                
+                if (balance.balance > 0) {
+                    statusClass = 'owes-you';
+                    statusText = `Gets back ₹${balance.balance}`;
+                } else if (balance.balance < 0) {
+                    statusClass = 'you-owe';
+                    statusText = `Owes ₹${Math.abs(balance.balance)}`;
+                }
+
+                return `
+                    <div class="balance-item">
+                        <div class="balance-member">
+                            <i class="fas fa-user-circle"></i>
+                            <span>${balance.name}</span>
+                        </div>
+                        <div class="balance-status ${statusClass}">
+                            ${statusText}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function loadPaidByOptions() {
+            const paidBySelect = document.getElementById('paidBy');
+            const options = [
+                '<option value="user">You</option>',
+                ...currentGroup.members.map(member => 
+                    `<option value="${member.id}">${member.name}</option>`
+                )
+            ];
+            
+            paidBySelect.innerHTML = '<option value="">Select who paid</option>' + options.join('');
+        }
+
+        function loadSplitMembersOptions() {
+            const splitMembersDiv = document.getElementById('splitMembers');
+            const allMembers = [
+                { id: 'user', name: 'You' },
+                ...currentGroup.members
+            ];
+
+            splitMembersDiv.innerHTML = allMembers.map(member => `
+                <label class="split-member-checkbox">
+                    <input type="checkbox" value="${member.id}" checked>
+                    <span>${member.name}</span>
+                </label>
+            `).join('');
+        }
+
+        function updateGroupSplitType() {
+            const splitType = document.getElementById('splitType').value;
+            const customSection = document.getElementById('customSplitSection');
+            
+            if (splitType === 'custom') {
+                customSection.style.display = 'block';
+                updateCustomSplitInputs();
+            } else {
+                customSection.style.display = 'none';
+            }
+        }
+
+        function updateCustomSplitInputs() {
+            const selectedMembers = Array.from(document.querySelectorAll('#splitMembers input:checked'));
+            const customSection = document.getElementById('customSplitSection');
+            
+            customSection.innerHTML = selectedMembers.map(checkbox => {
+                const memberId = checkbox.value;
+                const memberName = checkbox.nextElementSibling.textContent;
+                
+                return `
+                    <div class="custom-split-input">
+                        <label>${memberName}</label>
+                        <input type="number" id="custom_${memberId}" placeholder="0" step="0.01">
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showAddExpenseModal() {
+            document.getElementById('addExpenseModal').style.display = 'flex';
+        }
+
+        function hideAddExpenseModal() {
+            document.getElementById('addExpenseModal').style.display = 'none';
+            document.getElementById('expenseForm').reset();
+        }
+
+        function showBalancesModal() {
+            const balances = calculateGroupMemberBalances(currentGroupId);
+            const content = document.getElementById('balancesModalContent');
+            
+            content.innerHTML = balances.map(balance => {
+                let statusClass = 'neutral';
+                let statusText = 'Settled up';
+                
+                if (balance.balance > 0) {
+                    statusClass = 'positive';
+                    statusText = `Should receive ₹${balance.balance}`;
+                } else if (balance.balance < 0) {
+                    statusClass = 'negative';
+                    statusText = `Should pay ₹${Math.abs(balance.balance)}`;
+                }
+
+                return `
+                    <div class="balance-summary-item">
+                        <div class="member-name">${balance.name}</div>
+                        <div class="balance-amount ${statusClass}">₹${Math.abs(balance.balance)}</div>
+                        <div class="balance-status">${statusText}</div>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('balancesModal').style.display = 'flex';
+        }
+
+        function hideBalancesModal() {
+            document.getElementById('balancesModal').style.display = 'none';
+        }
+
+        // Form submission
+        document.getElementById('expenseForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const description = document.getElementById('expenseDescription').value.trim();
+            const amount = parseFloat(document.getElementById('expenseAmount').value);
+            const paidBy = document.getElementById('paidBy').value;
+            const splitType = document.getElementById('splitType').value;
+            
+            if (!description || !amount || !paidBy) {
+                alert('Please fill in all required fields');
+                return;
+            }
+
+            // Get selected members for splitting
+            const selectedMembers = Array.from(document.querySelectorAll('#splitMembers input:checked'))
+                .map(checkbox => checkbox.value);
+
+            if (selectedMembers.length === 0) {
+                alert('Please select members to split the expense');
+                return;
+            }
+
+            let splitData = {};
+            
+            if (splitType === 'equal') {
+                const sharePerMember = amount / selectedMembers.length;
+                selectedMembers.forEach(memberId => {
+                    splitData[memberId] = sharePerMember;
+                });
+            } else {
+                // Custom split
+                let totalCustomAmount = 0;
+                selectedMembers.forEach(memberId => {
+                    const customAmount = parseFloat(document.getElementById(`custom_${memberId}`).value) || 0;
+                    splitData[memberId] = customAmount;
+                    totalCustomAmount += customAmount;
+                });
+                
+                if (Math.abs(totalCustomAmount - amount) > 0.01) {
+                    alert(`Custom amounts (₹${totalCustomAmount}) don't match total amount (₹${amount})`);
+                    return;
+                }
+            }
+
+            const newExpense = {
+                id: generateId(),
+                description: description,
+                amount: amount,
+                paidBy: paidBy,
+                splitData: splitData,
+                type: 'group',
+                groupId: currentGroupId,
+                settled: false,
+                createdAt: new Date().toISOString()
+            };
+
+            addExpense(newExpense);
+            hideAddExpenseModal();
+            loadGroupDetails(); // Refresh all data
+            
+            showToast('Expense added successfully!');
+        });
+
+        // Listen for split member changes to update custom inputs
+        document.addEventListener('change', function(e) {
+            if (e.target.matches('#splitMembers input[type="checkbox"]')) {
+                if (document.getElementById('splitType').value === 'custom') {
+                    updateCustomSplitInputs();
+                }
+            }
+        });
+
+        // Load group details on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadGroupDetails();
+        });
+    </script>
+</body>
+</html>

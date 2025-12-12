@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SplitApp - Groups</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <button class="back-btn" onclick="navigateTo('index.html')">
+            <i class="fas fa-arrow-left"></i>
+        </button>
+        <h1>Groups</h1>
+        <button class="add-btn" onclick="showAddGroupModal()">
+            <i class="fas fa-plus"></i>
+        </button>
+    </header>
+
+    <!-- Search Bar -->
+    <div class="search-container">
+        <div class="search-bar">
+            <i class="fas fa-search"></i>
+            <input type="text" id="groupSearch" placeholder="Search groups..." onkeyup="filterGroups()">
+        </div>
+    </div>
+
+    <!-- Groups List -->
+    <main class="main-content">
+        <div id="groupsList" class="groups-list">
+            <!-- Groups will be loaded here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <i class="fas fa-layer-group"></i>
+            <h3>No groups yet</h3>
+            <p>Create groups to split expenses with multiple people</p>
+            <button class="btn-primary" onclick="showAddGroupModal()">
+                <i class="fas fa-plus"></i> Create Your First Group
+            </button>
+        </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+        </a>
+        <a href="friends.html" class="nav-item">
+            <i class="fas fa-users"></i>
+            <span>Friends</span>
+        </a>
+        <a href="groups.html" class="nav-item active">
+            <i class="fas fa-layer-group"></i>
+            <span>Groups</span>
+        </a>
+    </nav>
+
+    <!-- Add Group Modal -->
+    <div id="addGroupModal" class="modal">
+        <div class="modal-content large">
+            <div class="modal-header">
+                <h3>Create Group</h3>
+                <button class="close-btn" onclick="hideAddGroupModal()">&times;</button>
+            </div>
+            <form id="addGroupForm">
+                <div class="form-group">
+                    <label>Group Name</label>
+                    <input type="text" id="groupName" placeholder="Enter group name" required>
+                </div>
+                <div class="form-group">
+                    <label>Description (Optional)</label>
+                    <textarea id="groupDescription" placeholder="What's this group for?"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Add Members</label>
+                    <div class="member-selection">
+                        <div id="availableFriends" class="friends-checkboxes">
+                            <!-- Friends will be loaded here -->
+                        </div>
+                        <div class="add-new-member">
+                            <input type="text" id="newMemberName" placeholder="Add new member by name">
+                            <button type="button" onclick="addNewMember()">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Selected Members</label>
+                    <div id="selectedMembers" class="selected-members">
+                        <!-- Selected members will appear here -->
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="hideAddGroupModal()">Cancel</button>
+                    <button type="submit" class="btn-primary">Create Group</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="script.js"></script>
+    <script>
+        let selectedMembers = [];
+
+        // Groups page specific functions
+        function loadGroups() {
+            const groups = getGroups();
+            const groupsList = document.getElementById('groupsList');
+            const emptyState = document.getElementById('emptyState');
+
+            if (groups.length === 0) {
+                groupsList.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            groupsList.innerHTML = groups.map(group => {
+                const memberCount = group.members.length + 1; // +1 for the user
+                const totalExpenses = getGroupExpenses(group.id).length;
+                const groupBalance = calculateGroupBalance(group.id);
+                
+                let statusText = 'All settled';
+                let statusClass = 'neutral';
+                
+                if (Math.abs(groupBalance) > 0.01) {
+                    if (groupBalance > 0) {
+                        statusText = `You're owed ₹${groupBalance}`;
+                        statusClass = 'owes-you';
+                    } else {
+                        statusText = `You owe ₹${Math.abs(groupBalance)}`;
+                        statusClass = 'you-owe';
+                    }
+                }
+
+                return `
+                    <div class="group-item" onclick="viewGroupDetails('${group.id}')">
+                        <div class="group-icon">
+                            <i class="fas fa-layer-group"></i>
+                        </div>
+                        <div class="group-info">
+                            <h4>${group.name}</h4>
+                            <p class="group-meta">${memberCount} members • ${totalExpenses} expenses</p>
+                            <p class="group-status ${statusClass}">${statusText}</p>
+                        </div>
+                        <div class="group-actions">
+                            <i class="fas fa-chevron-right"></i>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterGroups() {
+            const searchTerm = document.getElementById('groupSearch').value.toLowerCase();
+            const groupItems = document.querySelectorAll('.group-item');
+
+            groupItems.forEach(item => {
+                const groupName = item.querySelector('h4').textContent.toLowerCase();
+                if (groupName.includes(searchTerm)) {
+                    item.style.display = 'flex';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        function showAddGroupModal() {
+            loadAvailableFriends();
+            selectedMembers = [];
+            updateSelectedMembersDisplay();
+            document.getElementById('addGroupModal').style.display = 'flex';
+        }
+
+        function hideAddGroupModal() {
+            document.getElementById('addGroupModal').style.display = 'none';
+            document.getElementById('addGroupForm').reset();
+            selectedMembers = [];
+        }
+
+        function loadAvailableFriends() {
+            const friends = getFriends();
+            const container = document.getElementById('availableFriends');
+            
+            container.innerHTML = friends.map(friend => `
+                <label class="friend-checkbox">
+                    <input type="checkbox" value="${friend.id}" onchange="toggleFriendSelection('${friend.id}', '${friend.name}')">
+                    <span>${friend.name}</span>
+                </label>
+            `).join('');
+        }
+
+        function toggleFriendSelection(friendId, friendName) {
+            const index = selectedMembers.findIndex(m => m.id === friendId);
+            
+            if (index > -1) {
+                selectedMembers.splice(index, 1);
+            } else {
+                selectedMembers.push({ id: friendId, name: friendName });
+            }
+            
+            updateSelectedMembersDisplay();
+        }
+
+        function addNewMember() {
+            const nameInput = document.getElementById('newMemberName');
+            const name = nameInput.value.trim();
+            
+            if (!name) return;
+            
+            // Check if already selected
+            if (selectedMembers.find(m => m.name.toLowerCase() === name.toLowerCase())) {
+                alert('Member already added');
+                return;
+            }
+            
+            selectedMembers.push({ 
+                id: generateId(), 
+                name: name, 
+                isNew: true 
+            });
+            
+            nameInput.value = '';
+            updateSelectedMembersDisplay();
+        }
+
+        function updateSelectedMembersDisplay() {
+            const container = document.getElementById('selectedMembers');
+            
+            if (selectedMembers.length === 0) {
+                container.innerHTML = '<p class="no-members">No members selected</p>';
+                return;
+            }
+            
+            container.innerHTML = selectedMembers.map(member => `
+                <div class="selected-member">
+                    <span>${member.name}</span>
+                    <button type="button" onclick="removeMember('${member.id}')">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function removeMember(memberId) {
+            selectedMembers = selectedMembers.filter(m => m.id !== memberId);
+            updateSelectedMembersDisplay();
+            
+            // Uncheck the checkbox if it exists
+            const checkbox = document.querySelector(`input[value="${memberId}"]`);
+            if (checkbox) {
+                checkbox.checked = false;
+            }
+        }
+
+        function viewGroupDetails(groupId) {
+            window.location.href = `group-detail.html?id=${groupId}`;
+        }
+
+        // Form submission
+        document.getElementById('addGroupForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('groupName').value.trim();
+            const description = document.getElementById('groupDescription').value.trim();
+
+            if (!name) {
+                alert('Please enter group name');
+                return;
+            }
+
+            if (selectedMembers.length === 0) {
+                alert('Please add at least one member');
+                return;
+            }
+
+            // Add new friends to friends list if they don't exist
+            selectedMembers.forEach(member => {
+                if (member.isNew) {
+                    const newFriend = {
+                        id: member.id,
+                        name: member.name,
+                        email: '',
+                        phone: '',
+                        createdAt: new Date().toISOString()
+                    };
+                    addFriend(newFriend);
+                }
+            });
+
+            const newGroup = {
+                id: generateId(),
+                name: name,
+                description: description,
+                members: selectedMembers.map(m => ({ id: m.id, name: m.name })),
+                createdAt: new Date().toISOString()
+            };
+
+            addGroup(newGroup);
+            hideAddGroupModal();
+            loadGroups();
+            
+            showToast('Group created successfully!');
+        });
+
+        // Load groups on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadGroups();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SplitApp - Friend Details</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <button class="back-btn" onclick="navigateTo('friends.html')">
+            <i class="fas fa-arrow-left"></i>
+        </button>
+        <h1 id="friendName">Friend Details</h1>
+        <button class="more-btn" onclick="showFriendOptions()">
+            <i class="fas fa-ellipsis-v"></i>
+        </button>
+    </header>
+
+    <!-- Friend Info & Balance -->
+    <div class="friend-header">
+        <div class="friend-avatar-large">
+            <i class="fas fa-user-circle"></i>
+        </div>
+        <div class="friend-balance-info">
+            <div id="balanceDisplay" class="balance-amount neutral">₹0</div>
+            <div id="balanceText" class="balance-text">Settled up</div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="action-buttons">
+        <button class="btn-primary" onclick="showAddExpenseModal()">
+            <i class="fas fa-plus"></i> Add Expense
+        </button>
+        <button class="btn-secondary" onclick="showSettleUpModal()" id="settleUpBtn" disabled>
+            <i class="fas fa-handshake"></i> Settle Up
+        </button>
+    </div>
+
+    <!-- Expenses List -->
+    <main class="main-content">
+        <div class="section-header">
+            <h3>Expense History</h3>
+            <select id="expenseFilter" onchange="filterExpenses()">
+                <option value="all">All</option>
+                <option value="unsettled">Unsettled</option>
+                <option value="settled">Settled</option>
+            </select>
+        </div>
+        
+        <div id="expensesList" class="expenses-list">
+            <!-- Expenses will be loaded here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <i class="fas fa-receipt"></i>
+            <h3>No expenses yet</h3>
+            <p>Add an expense to get started</p>
+        </div>
+    </main>
+
+    <!-- Add Expense Modal -->
+    <div id="addExpenseModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Expense with <span id="modalFriendName"></span></h3>
+                <button class="close-btn" onclick="hideAddExpenseModal()">&times;</button>
+            </div>
+            <form id="expenseForm">
+                <div class="form-group">
+                    <label>Description</label>
+                    <input type="text" id="expenseDescription" placeholder="Enter expense description" required>
+                </div>
+                <div class="form-group">
+                    <label>Total Amount</label>
+                    <input type="number" id="expenseAmount" placeholder="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>You paid</label>
+                    <input type="number" id="youPaid" placeholder="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Split type</label>
+                    <select id="splitType" onchange="updateSplitCalculation()">
+                        <option value="equal">Split equally</option>
+                        <option value="custom">Custom split</option>
+                    </select>
+                </div>
+                <div id="customSplitSection" style="display: none;">
+                    <div class="form-group">
+                        <label>Your share</label>
+                        <input type="number" id="yourShare" placeholder="0" step="0.01">
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="hideAddExpenseModal()">Cancel</button>
+                    <button type="submit" class="btn-primary">Add Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Settle Up Modal -->
+    <div id="settleUpModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Settle Up</h3>
+                <button class="close-btn" onclick="hideSettleUpModal()">&times;</button>
+            </div>
+            <div class="settle-up-content">
+                <div class="settlement-info">
+                    <div id="settlementText" class="settlement-text"></div>
+                    <div id="settlementAmount" class="settlement-amount"></div>
+                </div>
+                <div class="form-group">
+                    <label>Payment method (Optional)</label>
+                    <select id="paymentMethod">
+                        <option value="">Select method</option>
+                        <option value="cash">Cash</option>
+                        <option value="upi">UPI</option>
+                        <option value="card">Card</option>
+                        <option value="bank">Bank Transfer</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Note (Optional)</label>
+                    <textarea id="settlementNote" placeholder="Add a note..."></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="hideSettleUpModal()">Cancel</button>
+                    <button type="button" class="btn-primary" onclick="confirmSettlement()">Confirm Settlement</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="script.js"></script>
+    <script>
+        let currentFriendId = null;
+        let currentFriend = null;
+
+        // Get friend ID from URL
+        function getCurrentFriendId() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('id');
+        }
+
+        // Load friend details
+        function loadFriendDetails() {
+            currentFriendId = getCurrentFriendId();
+            if (!currentFriendId) {
+                window.location.href = 'friends.html';
+                return;
+            }
+
+            const friends = getFriends();
+            currentFriend = friends.find(f => f.id === currentFriendId);
+            
+            if (!currentFriend) {
+                window.location.href = 'friends.html';
+                return;
+            }
+
+            // Update header
+            document.getElementById('friendName').textContent = currentFriend.name;
+            document.getElementById('modalFriendName').textContent = currentFriend.name;
+
+            // Update balance display
+            updateBalanceDisplay();
+            
+            // Load expenses
+            loadExpenses();
+        }
+
+        function updateBalanceDisplay() {
+            const balance = calculateFriendBalance(currentFriendId);
+            const balanceDisplay = document.getElementById('balanceDisplay');
+            const balanceText = document.getElementById('balanceText');
+            const settleUpBtn = document.getElementById('settleUpBtn');
+
+            if (balance > 0) {
+                balanceDisplay.className = 'balance-amount owes-you';
+                balanceDisplay.textContent = `₹${balance}`;
+                balanceText.textContent = `${currentFriend.name} owes you`;
+                settleUpBtn.disabled = false;
+            } else if (balance < 0) {
+                balanceDisplay.className = 'balance-amount you-owe';
+                balanceDisplay.textContent = `₹${Math.abs(balance)}`;
+                balanceText.textContent = `You owe ${currentFriend.name}`;
+                settleUpBtn.disabled = false;
+            } else {
+                balanceDisplay.className = 'balance-amount neutral';
+                balanceDisplay.textContent = '₹0';
+                balanceText.textContent = 'Settled up';
+                settleUpBtn.disabled = true;
+            }
+        }
+
+        function loadExpenses() {
+            const expenses = getExpenses().filter(expense => 
+                expense.type === 'friend' && expense.splitWith === currentFriendId
+            );
+
+            const expensesList = document.getElementById('expensesList');
+            const emptyState = document.getElementById('emptyState');
+
+            if (expenses.length === 0) {
+                expensesList.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            expensesList.innerHTML = expenses.map(expense => {
+                const date = new Date(expense.createdAt).toLocaleDateString();
+                const yourShare = expense.yourShare || (expense.amount / 2);
+                const friendShare = expense.amount - yourShare;
+                const balance = expense.youPaid - yourShare;
+                
+                let balanceClass = 'neutral';
+                let balanceText = 'Settled';
+                
+                if (balance > 0) {
+                    balanceClass = 'owes-you';
+                    balanceText = `${currentFriend.name} owes ₹${balance}`;
+                } else if (balance < 0) {
+                    balanceClass = 'you-owe';
+                    balanceText = `You owe ₹${Math.abs(balance)}`;
+                }
+
+                return `
+                    <div class="expense-item ${expense.settled ? 'settled' : ''}">
+                        <div class="expense-info">
+                            <h4>${expense.description}</h4>
+                            <p class="expense-date">${date}</p>
+                            <p class="expense-breakdown">
+                                Total: ₹${expense.amount} | You paid: ₹${expense.youPaid}
+                            </p>
+                        </div>
+                        <div class="expense-balance">
+                            <span class="expense-amount">₹${expense.amount}</span>
+                            <span class="expense-status ${balanceClass}">${balanceText}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showAddExpenseModal() {
+            document.getElementById('addExpenseModal').style.display = 'flex';
+        }
+
+        function hideAddExpenseModal() {
+            document.getElementById('addExpenseModal').style.display = 'none';
+            document.getElementById('expenseForm').reset();
+        }
+
+        function showSettleUpModal() {
+            const balance = calculateFriendBalance(currentFriendId);
+            const settlementText = document.getElementById('settlementText');
+            const settlementAmount = document.getElementById('settlementAmount');
+            
+            if (balance > 0) {
+                settlementText.textContent = `${currentFriend.name} will pay you`;
+                settlementAmount.textContent = `₹${balance}`;
+            } else if (balance < 0) {
+                settlementText.textContent = `You will pay ${currentFriend.name}`;
+                settlementAmount.textContent = `₹${Math.abs(balance)}`;
+            }
+            
+            document.getElementById('settleUpModal').style.display = 'flex';
+        }
+
+        function hideSettleUpModal() {
+            document.getElementById('settleUpModal').style.display = 'none';
+        }
+
+        function confirmSettlement() {
+            settleUpWithFriend(currentFriendId);
+            hideSettleUpModal();
+            updateBalanceDisplay();
+            loadExpenses();
+            showToast('Settlement recorded successfully!');
+        }
+
+        function updateSplitCalculation() {
+            const splitType = document.getElementById('splitType').value;
+            const customSection = document.getElementById('customSplitSection');
+            
+            if (splitType === 'custom') {
+                customSection.style.display = 'block';
+            } else {
+                customSection.style.display = 'none';
+            }
+        }
+
+        // Form submission
+        document.getElementById('expenseForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const description = document.getElementById('expenseDescription').value.trim();
+            const amount = parseFloat(document.getElementById('expenseAmount').value);
+            const youPaid = parseFloat(document.getElementById('youPaid').value);
+            const splitType = document.getElementById('splitType').value;
+            
+            let yourShare;
+            if (splitType === 'equal') {
+                yourShare = amount / 2;
+            } else {
+                yourShare = parseFloat(document.getElementById('yourShare').value) || (amount / 2);
+            }
+
+            if (!description || !amount || isNaN(youPaid)) {
+                alert('Please fill in all required fields');
+                return;
+            }
+
+            const newExpense = {
+                id: generateId(),
+                description: description,
+                amount: amount,
+                youPaid: youPaid,
+                yourShare: yourShare,
+                type: 'friend',
+                splitWith: currentFriendId,
+                settled: false,
+                createdAt: new Date().toISOString()
+            };
+
+            addExpense(newExpense);
+            hideAddExpenseModal();
+            updateBalanceDisplay();
+            loadExpenses();
+            
+            showToast('Expense added successfully!');
+        });
+
+        function filterExpenses() {
+            const filter = document.getElementById('expenseFilter').value;
+            const expenseItems = document.querySelectorAll('.expense-item');
+            
+            expenseItems.forEach(item => {
+                if (filter === 'all') {
+                    item.style.display = 'block';
+                } else if (filter === 'settled' && item.classList.contains('settled')) {
+                    item.style.display = 'block';
+                } else if (filter === 'unsettled' && !item.classList.contains('settled')) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        // Load friend details on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadFriendDetails();
+        });
+    </script>
+</body>
+</html>

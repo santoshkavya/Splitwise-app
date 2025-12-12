@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SplitApp - Friends</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <button class="back-btn" onclick="navigateTo('index.html')">
+            <i class="fas fa-arrow-left"></i>
+        </button>
+        <h1>Friends</h1>
+        <button class="add-btn" onclick="showAddFriendModal()">
+            <i class="fas fa-user-plus"></i>
+        </button>
+    </header>
+
+    <!-- Search Bar -->
+    <div class="search-container">
+        <div class="search-bar">
+            <i class="fas fa-search"></i>
+            <input type="text" id="friendSearch" placeholder="Search friends..." onkeyup="filterFriends()">
+        </div>
+    </div>
+
+    <!-- Friends List -->
+    <main class="main-content">
+        <div id="friendsList" class="friends-list">
+            <!-- Friends will be loaded here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <i class="fas fa-users"></i>
+            <h3>No friends yet</h3>
+            <p>Add friends to start splitting expenses</p>
+            <button class="btn-primary" onclick="showAddFriendModal()">
+                <i class="fas fa-user-plus"></i> Add Your First Friend
+            </button>
+        </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+        </a>
+        <a href="friends.html" class="nav-item active">
+            <i class="fas fa-users"></i>
+            <span>Friends</span>
+        </a>
+        <a href="groups.html" class="nav-item">
+            <i class="fas fa-layer-group"></i>
+            <span>Groups</span>
+        </a>
+    </nav>
+
+    <!-- Add Friend Modal -->
+    <div id="addFriendModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Friend</h3>
+                <button class="close-btn" onclick="hideAddFriendModal()">&times;</button>
+            </div>
+            <form id="addFriendForm">
+                <div class="form-group">
+                    <label>Friend's Name</label>
+                    <input type="text" id="friendName" placeholder="Enter friend's name" required>
+                </div>
+                <div class="form-group">
+                    <label>Email (Optional)</label>
+                    <input type="email" id="friendEmail" placeholder="friend@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Phone (Optional)</label>
+                    <input type="tel" id="friendPhone" placeholder="+91 9876543210">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="hideAddFriendModal()">Cancel</button>
+                    <button type="submit" class="btn-primary">Add Friend</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="script.js"></script>
+    <script>
+        // Friends page specific functions
+        function loadFriends() {
+            const friends = getFriends();
+            const friendsList = document.getElementById('friendsList');
+            const emptyState = document.getElementById('emptyState');
+
+            if (friends.length === 0) {
+                friendsList.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            friendsList.innerHTML = friends.map(friend => {
+                const balance = calculateFriendBalance(friend.id);
+                let balanceClass = 'neutral';
+                let balanceText = '₹0';
+                let balanceIcon = '';
+
+                if (balance > 0) {
+                    balanceClass = 'owes-you';
+                    balanceText = `₹${balance}`;
+                    balanceIcon = '<i class="fas fa-arrow-down"></i>';
+                } else if (balance < 0) {
+                    balanceClass = 'you-owe';
+                    balanceText = `₹${Math.abs(balance)}`;
+                    balanceIcon = '<i class="fas fa-arrow-up"></i>';
+                }
+
+                return `
+                    <div class="friend-item" onclick="viewFriendDetails('${friend.id}')">
+                        <div class="friend-avatar">
+                            <i class="fas fa-user-circle"></i>
+                        </div>
+                        <div class="friend-info">
+                            <h4>${friend.name}</h4>
+                            <p class="friend-balance ${balanceClass}">
+                                ${balanceIcon} ${balanceText}
+                            </p>
+                        </div>
+                        <div class="friend-actions">
+                            <i class="fas fa-chevron-right"></i>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterFriends() {
+            const searchTerm = document.getElementById('friendSearch').value.toLowerCase();
+            const friendItems = document.querySelectorAll('.friend-item');
+
+            friendItems.forEach(item => {
+                const friendName = item.querySelector('h4').textContent.toLowerCase();
+                if (friendName.includes(searchTerm)) {
+                    item.style.display = 'flex';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        function showAddFriendModal() {
+            document.getElementById('addFriendModal').style.display = 'flex';
+        }
+
+        function hideAddFriendModal() {
+            document.getElementById('addFriendModal').style.display = 'none';
+            document.getElementById('addFriendForm').reset();
+        }
+
+        function viewFriendDetails(friendId) {
+            window.location.href = `friend-detail.html?id=${friendId}`;
+        }
+
+        // Form submission
+        document.getElementById('addFriendForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('friendName').value.trim();
+            const email = document.getElementById('friendEmail').value.trim();
+            const phone = document.getElementById('friendPhone').value.trim();
+
+            if (!name) {
+                alert('Please enter friend\'s name');
+                return;
+            }
+
+            const newFriend = {
+                id: generateId(),
+                name: name,
+                email: email || '',
+                phone: phone || '',
+                createdAt: new Date().toISOString()
+            };
+
+            addFriend(newFriend);
+            hideAddFriendModal();
+            loadFriends();
+            
+            // Show success message
+            showToast('Friend added successfully!');
+        });
+
+        // Load friends on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadFriends();
+        });
+    </script>
+</body>
+</html>
